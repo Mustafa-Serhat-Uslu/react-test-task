@@ -13,8 +13,14 @@ export type RecipesListResponse = {
   limit: number;
 };
 
-export async function getRecipes(params: { limit: number; skip: number }) {
-  const res = await http.get<RecipesListResponse>('/recipes', { params });
+export async function getRecipes(params: { limit: number; skip: number; q?: string }) {
+
+  const isSearch = !!params.q;
+
+  const apiPoint = isSearch ? '/recipes/search' : '/recipes';
+
+
+  const res = await http.get<RecipesListResponse>(apiPoint, { params });
   return res.data;
 }
 

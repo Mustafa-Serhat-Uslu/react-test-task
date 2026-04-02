@@ -1,30 +1,49 @@
-import React, { useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import Menu, { Item as MenuItem } from 'rc-menu';
-import Dropdown from 'rc-dropdown';
-import clsx from 'clsx';
-import debounce from 'lodash/debounce';
+import React, { useEffect, useMemo } from "react";
+import { Link } from "react-router-dom";
+import Menu, { Item as MenuItem } from "rc-menu";
+import Dropdown from "rc-dropdown";
+import clsx from "clsx";
+import debounce from "lodash/debounce";
 
-import { useAppDispatch, useAppSelector } from '@/app/hooks';
-import { StatusBlock } from '@/shared/ui/StatusBlock/StatusBlock';
-import { loadRecipes, recipesActions, selectVisibleRecipes } from './recipesSlice';
+import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { StatusBlock } from "@/shared/ui/StatusBlock/StatusBlock";
+import {
+  loadRecipes,
+  recipesActions,
+  selectVisibleRecipes,
+} from "./recipesSlice";
 
-import styles from './RecipesPage.module.scss';
-import 'rc-menu/assets/index.css';
+import styles from "./RecipesPage.module.scss";
+import "rc-menu/assets/index.css";
+import { urlEffects, useSearch } from "./hooks";
+import List from "./List";
 
 export function RecipesPage() {
+  const refInput = React.useRef<HTMLInputElement>(null);
+
   const dispatch = useAppDispatch();
-  const { status, error, page, pageSize, total, query } = useAppSelector((s) => s.recipes);
-  const items = useAppSelector(selectVisibleRecipes);
+  const { status, error, page, pageSize, total, query } = useAppSelector(
+    (s) => s.recipes,
+  );
+
+  const { setSearch, resetSearch } = useSearch();
+  urlEffects();
 
   useEffect(() => {
     dispatch(loadRecipes());
-  }, [dispatch, page, pageSize]);
+  }, [dispatch, page, pageSize, query]);
+
+  useEffect(() => {
+    if (refInput.current) {
+      refInput.current.value = query;
+    }
+  }, [query]);
 
   // NOTE: debouncedSetQuery is here, but re-fetch and URL sync are intentionally left as interview challenges.
   const debouncedSetQuery = useMemo(
-    () => debounce((value: string) => dispatch(recipesActions.setQuery(value)), 300),
-    [dispatch],
+    () =>
+      debounce((value: string) => setSearch({ query: value, page: 1 }), 300),
+    [setSearch],
   );
 
   useEffect(() => () => debouncedSetQuery.cancel(), [debouncedSetQuery]);
@@ -47,6 +66,7 @@ export function RecipesPage() {
     <div className={styles.root}>
       <div className={styles.toolbar}>
         <input
+          ref={refInput}
           className={styles.search}
           defaultValue={query}
           placeholder="Search recipes…"
@@ -56,22 +76,26 @@ export function RecipesPage() {
           }}
         />
 
-        <Dropdown overlay={sortMenu} trigger={['click']}>
+        <Dropdown overlay={sortMenu} trigger={["click"]}>
           <button className={styles.sortBtn} type="button">
             Sort (TODO)
           </button>
         </Dropdown>
       </div>
 
-      {status === 'loading' && (
-        <StatusBlock variant="loading" title="Loading" description="Fetching recipes…" />
+      {status === "loading" && (
+        <StatusBlock
+          variant="loading"
+          title="Loading"
+          description="Fetching recipes…"
+        />
       )}
 
-      {status === 'failed' && (
+      {status === "failed" && (
         <StatusBlock
           variant="error"
           title="Error"
-          description={error ?? 'Something went wrong'}
+          description={error ?? "Something went wrong"}
           action={
             <button type="button" onClick={() => dispatch(loadRecipes())}>
               Retry
@@ -80,28 +104,16 @@ export function RecipesPage() {
         />
       )}
 
-      {status === 'succeeded' && items.length === 0 && (
-        <StatusBlock variant="empty" title="No results" description="Try another search query." />
-      )}
 
-      {status === 'succeeded' && items.length > 0 && (
+      {status === "succeeded" && (
         <>
-          <ul className={styles.grid}>
-            {items.map((r) => (
-              <li key={r.id} className={clsx(styles.card)}>
-                <Link to={`/recipes/${r.id}`} className={styles.cardLink}>
-                  <img className={styles.image} src={r.image} alt={r.name} loading="lazy" />
-                  <div className={styles.name}>{r.name}</div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <List styles={styles} status={status} resetSearch={resetSearch} />
 
           <div className={styles.pager}>
             <button
               type="button"
               disabled={page <= 1}
-              onClick={() => dispatch(recipesActions.setPage(page - 1))}
+              onClick={() => setSearch({ page: page - 1 })}
             >
               Prev
             </button>
@@ -111,7 +123,7 @@ export function RecipesPage() {
             <button
               type="button"
               disabled={page >= totalPages}
-              onClick={() => dispatch(recipesActions.setPage(page + 1))}
+              onClick={() => setSearch({ page: page + 1 })}
             >
               Next
             </button>

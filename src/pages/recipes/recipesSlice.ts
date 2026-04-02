@@ -2,16 +2,19 @@ import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { getRecipes, type Recipe } from '@/shared/api/recipesApi';
 import type { RootState } from '@/app/store';
 
-export type RecipesState = {
-  items: Recipe[];
-  total: number;
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
-  error: string | null;
-
+export type UrlParams = {
   // Query state (intentionally basic)
   query: string;
   page: number;
   pageSize: number;
+}
+
+
+export type RecipesState =  UrlParams & {
+  items: Recipe[];
+  total: number;
+  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  error: string | null;
 
   // NOTE: Advanced interview challenges are intentionally NOT implemented:
   // - URL sync (Router query params)
@@ -34,10 +37,10 @@ export const loadRecipes = createAsyncThunk(
   'recipes/load',
   async (_, { getState }) => {
     const state = getState() as RootState;
-    const { page, pageSize } = state.recipes;
+    const { page, pageSize, query } = state.recipes;
     const skip = (page - 1) * pageSize;
     const limit = pageSize;
-    return await getRecipes({ limit, skip });
+    return await getRecipes({ limit, skip, q: query });
   }
 );
 
@@ -55,6 +58,12 @@ const slice = createSlice({
     setPageSize(state, action: PayloadAction<number>) {
       state.pageSize = action.payload;
       state.page = 1;
+    },
+    setUrlParams(state, action: PayloadAction<Partial<UrlParams>>) {
+      const { query, page, pageSize } = action.payload;
+      if (query !== undefined) state.query = query;
+      if (page !== undefined) state.page = page;
+      if (pageSize !== undefined) state.pageSize = pageSize;
     },
   },
   extraReducers: (b) => {
@@ -79,7 +88,5 @@ export const recipesActions = slice.actions;
 
 // Basic selector: apply client-side search (simple, no debounce required here).
 export const selectVisibleRecipes = (state: RootState) => {
-  const q = state.recipes.query.trim().toLowerCase();
-  if (!q) return state.recipes.items;
-  return state.recipes.items.filter((r) => r.name.toLowerCase().includes(q));
+  return state.recipes.items;
 };
